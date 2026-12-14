@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Incident {
+  id                  String          @id @default(cuid())
+  title               String
+  narrative           String
+  category            String
+  severity            String
+  status              String          @default("Intake")
+  occurredAt          DateTime
+  patientRef          String
+  department          String          @default("General Medical")
+  emrPulled           Boolean         @default(false)
+  recurrenceClusterId String?
+  recurrenceNotes     String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  timelineEvents      TimelineEvent[]
+  rootCauses          RootCause[]
+  capaActions         CapaAction[]
+}
+
+model TimelineEvent {
+  id            String   @id @default(cuid())
+  incidentId    String
+  timestamp     DateTime
+  sourceSystem  String
+  description   String
+  isAnomaly     Boolean  @default(false)
+  anomalyReason String?
+
+  incident      Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, timestamp])
+}
+
+model RootCause {
+  id           String       @id @default(cuid())
+  incidentId   String
+  factorType   String
+  statement    String
+  fiveWhys     String?
+  evidenceLink String?
+
+  incident     Incident     @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  capaActions  CapaAction[]
+
+  @@index([incidentId])
+}
+
+model CapaAction {
+  id                    String    @id @default(cuid())
+  incidentId            String
+  rootCauseId           String?
+  description           String
+  strengthLevel         String
+  actionType            String?
+  ownerName             String
+  dueDate               DateTime
+  status                String    @default("Planned")
+  effectivenessMetric   String?
+  effectivenessEvidence String?
+  verifiedClosed        Boolean   @default(false)
+  verifiedAt            DateTime?
+
+  incident              Incident   @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  rootCause             RootCause? @relation(fields: [rootCauseId], references: [id], onDelete: SetNull)
+
+  @@index([incidentId])
+}
